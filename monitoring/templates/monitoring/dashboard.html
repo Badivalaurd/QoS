@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QoS OMBOOST — Surveillance Comptes Bloqués</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- DataTables -->
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
+  {% load static %}
+  <link href="{% static 'monitoring/css/dashboard.css' %}" rel="stylesheet">
+</head>
+<body class="bg-dark text-light">
+
+<!-- ═══ NAVBAR ═══════════════════════════════════════════════════════════════ -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-omboost shadow-sm">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+      <span class="brand-logo">
+        <i class="bi bi-shield-lock-fill text-warning"></i>
+      </span>
+      <div>
+        <span class="fw-bold fs-5">QoS OMBOOST</span>
+        <small class="d-block text-orange lh-1" style="font-size:.7rem;letter-spacing:.08em;">
+          ORANGE MONEY CAMEROUN × EZRA
+        </small>
+      </div>
+    </a>
+
+    <div class="d-flex align-items-center gap-3 ms-auto">
+      <!-- Statut Oracle -->
+      <span id="oracle-badge"
+            class="badge {% if oracle_ok %}bg-success{% else %}bg-danger{% endif %} d-flex align-items-center gap-1"
+            title="{% if oracle_ok %}Connexion Oracle active{% else %}{{ oracle_error }}{% endif %}">
+        <i class="bi bi-database-fill"></i>
+        Oracle {% if oracle_ok %}OK{% else %}KO{% endif %}
+      </span>
+
+      <!-- Horloge live -->
+      <span id="live-clock" class="text-muted small font-monospace"></span>
+
+      <!-- Bouton son -->
+      <button id="btn-toggle-sound" class="btn btn-sm btn-outline-warning" title="Activer/désactiver les alertes vocales">
+        <i class="bi bi-volume-up-fill"></i>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══ CONTENU PRINCIPAL ════════════════════════════════════════════════════ -->
+<main class="container-fluid px-4 py-4">
+
+  <!-- ─── Bandeau alerte connexion Oracle ─────────────────────────────────── -->
+  {% if not oracle_ok %}
+  <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+    <div>
+      <strong>Connexion Oracle impossible :</strong> {{ oracle_error }}
+      <br><small class="text-muted">Vérifiez les paramètres dans le fichier <code>.env</code>.</small>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ─── Cartes de statistiques ──────────────────────────────────────────── -->
+  <div class="row g-3 mb-4">
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="stat-card card bg-card border-0 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-muted small mb-1">Comptes trouvés<br>(dernière extraction)</p>
+              <h2 class="fw-bold text-warning mb-0" id="stat-count">
+                {{ latest.clients_count|default:0 }}
+              </h2>
+            </div>
+            <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+              <i class="bi bi-person-fill-lock"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="stat-card card bg-card border-0 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-muted small mb-1">Dernière extraction</p>
+              <h5 class="fw-bold text-info mb-0" id="stat-last-time">
+                {% if latest.finished_at %}
+                  {{ latest.finished_at|date:"d/m/Y H:i" }}
+                {% else %}
+                  —
+                {% endif %}
+              </h5>
+              {% if latest %}
+              <small class="text-muted">Durée : {{ latest.duration_seconds }}s</small>
+              {% endif %}
+            </div>
+            <div class="stat-icon bg-info bg-opacity-10 text-info">
+              <i class="bi bi-clock-history"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="stat-card card bg-card border-0 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-muted small mb-1">Prochaine extraction</p>
+              <h5 class="fw-bold text-success mb-0" id="stat-next-time">
+                {% if next_extraction %}
+                  {{ next_extraction|date:"d/m/Y H:i" }}
+                {% else %}
+                  —
+                {% endif %}
+              </h5>
+              <small class="text-muted">
+                Intervalle : {{ interval_minutes }} min
+              </small>
+            </div>
+            <div class="stat-icon bg-success bg-opacity-10 text-success">
+              <i class="bi bi-arrow-clockwise"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <div class="stat-card card bg-card border-0 h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-muted small mb-1">Total comptes distincts<br>identifiés (historique)</p>
+              <h2 class="fw-bold text-purple mb-0">{{ total_ever_found }}</h2>
+            </div>
+            <div class="stat-icon bg-purple bg-opacity-10 text-purple">
+              <i class="bi bi-people-fill"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Tableau clients bloqués ─────────────────────────────────────────── -->
+  <div class="card bg-card border-0 mb-4">
+    <div class="card-header bg-transparent border-bottom border-secondary d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-table text-warning"></i>
+        <span class="fw-semibold">Comptes bloqués — remboursement total confirmé</span>
+        <span class="badge bg-warning text-dark" id="badge-count">
+          {{ latest.clients_count|default:0 }}
+        </span>
+      </div>
+      <div class="d-flex gap-2">
+        <button id="btn-refresh" class="btn btn-sm btn-outline-info d-flex align-items-center gap-1">
+          <i class="bi bi-arrow-clockwise"></i> Rafraîchir
+        </button>
+        <button id="btn-trigger" class="btn btn-sm btn-warning d-flex align-items-center gap-1">
+          <i class="bi bi-lightning-fill"></i> Extraction manuelle
+        </button>
+        <button id="btn-export" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1">
+          <i class="bi bi-download"></i> Exporter CSV
+        </button>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table id="tbl-clients" class="table table-dark table-hover table-sm mb-0 align-middle">
+          <thead class="table-header">
+            <tr>
+              <th>#</th>
+              <th><i class="bi bi-phone me-1"></i>MSISDN</th>
+              <th><i class="bi bi-person me-1"></i>Nom complet</th>
+              <th>Tango ID</th>
+              <th class="text-end">Total dû (FCFA)</th>
+              <th class="text-end">Total remboursé (FCFA)</th>
+              <th class="text-end">Surplus (FCFA)</th>
+              <th><i class="bi bi-calendar-x me-1"></i>Date blocage</th>
+              <th class="text-center">Jours bloqué</th>
+              <th><i class="bi bi-calendar-check me-1"></i>Échéance</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-clients">
+            {% if latest %}
+              {% for c in latest.blocked_clients.all %}
+              <tr>
+                <td class="text-muted small">{{ forloop.counter }}</td>
+                <td>
+                  <span class="font-monospace fw-bold text-warning">{{ c.msisdn }}</span>
+                </td>
+                <td>{{ c.full_name|default:"—" }}</td>
+                <td class="text-muted small">{{ c.tango_id|default:"—" }}</td>
+                <td class="text-end font-monospace">{{ c.total_due|floatformat:0 }}</td>
+                <td class="text-end font-monospace text-success">{{ c.total_repaid|floatformat:0 }}</td>
+                <td class="text-end font-monospace text-info">{{ c.surplus|floatformat:0 }}</td>
+                <td class="small">{{ c.blocked_on|date:"d/m/Y H:i" }}</td>
+                <td class="text-center">
+                  <span class="badge {% if c.days_blocked > 7 %}bg-danger{% elif c.days_blocked > 3 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                    {{ c.days_blocked }} j
+                  </span>
+                </td>
+                <td class="small text-muted">
+                  {% if c.latest_duedate %}{{ c.latest_duedate|date:"d/m/Y" }}{% else %}—{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="10" class="text-center text-muted py-5">
+                  <i class="bi bi-check-circle-fill text-success fs-3 d-block mb-2"></i>
+                  Aucun compte bloqué-remboursé détecté lors de cette extraction.
+                </td>
+              </tr>
+              {% endfor %}
+            {% else %}
+            <tr>
+              <td colspan="10" class="text-center text-muted py-5">
+                <i class="bi bi-hourglass-split fs-3 d-block mb-2 text-info"></i>
+                En attente de la première extraction…
+              </td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Historique des extractions ──────────────────────────────────────── -->
+  <div class="card bg-card border-0">
+    <div class="card-header bg-transparent border-bottom border-secondary d-flex align-items-center gap-2">
+      <i class="bi bi-journal-text text-info"></i>
+      <span class="fw-semibold">Historique des extractions</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-dark table-hover table-sm mb-0 align-middle small">
+          <thead class="table-header">
+            <tr>
+              <th>#</th>
+              <th>Démarré à</th>
+              <th>Terminé à</th>
+              <th class="text-center">Statut</th>
+              <th class="text-center">Comptes trouvés</th>
+              <th class="text-end">Durée</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in recent_extractions %}
+            <tr>
+              <td class="text-muted">{{ e.pk }}</td>
+              <td class="font-monospace">{{ e.started_at|date:"d/m/Y H:i:s" }}</td>
+              <td class="font-monospace text-muted">
+                {% if e.finished_at %}{{ e.finished_at|date:"H:i:s" }}{% else %}—{% endif %}
+              </td>
+              <td class="text-center">
+                {% if e.status == 'SUCCESS' %}
+                  <span class="badge bg-success"><i class="bi bi-check-lg"></i> OK</span>
+                {% elif e.status == 'RUNNING' %}
+                  <span class="badge bg-info text-dark"><i class="bi bi-arrow-repeat spin"></i> En cours</span>
+                {% else %}
+                  <span class="badge bg-danger"><i class="bi bi-x-lg"></i> Erreur</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if e.clients_count > 0 %}
+                  <span class="badge bg-warning text-dark fw-bold">{{ e.clients_count }}</span>
+                {% else %}
+                  <span class="text-muted">0</span>
+                {% endif %}
+              </td>
+              <td class="text-end text-muted">{{ e.duration_seconds }}s</td>
+              <td class="text-danger small">{{ e.error_message|default:"" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-3">Aucune extraction enregistrée.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══ TOAST NOTIFICATION ══════════════════════════════════════════════════ -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999">
+  <div id="toast-alert" class="toast align-items-center text-white border-0" role="alert" aria-live="assertive">
+    <div class="d-flex">
+      <div class="toast-body" id="toast-body">—</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL extraction en cours ═══════════════════════════════════════════ -->
+<div class="modal fade" id="modal-running" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content bg-dark text-light border-secondary">
+      <div class="modal-body text-center py-4">
+        <div class="spinner-border text-warning mb-3" role="status"></div>
+        <p class="mb-0 fw-semibold">Extraction en cours…</p>
+        <small class="text-muted">Connexion à Oracle OMBOOST</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+{% load static %}
+<script src="{% static 'monitoring/js/dashboard.js' %}"></script>
+<script>
+  // Données initiales injectées depuis Django
+  window.QOS_CONFIG = {
+    apiLatestUrl:  "{% url 'monitoring:api_latest' %}",
+    apiTriggerUrl: "{% url 'monitoring:api_trigger' %}",
+    apiHistoryUrl: "{% url 'monitoring:api_history' %}",
+    intervalMinutes: {{ interval_minutes }},
+    lastExtractionId: {{ latest.pk|default:"null" }},
+    csrfToken: "{{ csrf_token }}",
+  };
+</script>
+
+</body>
+</html>

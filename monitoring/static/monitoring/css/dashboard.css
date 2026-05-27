@@ -1,0 +1,152 @@
+/* ═══════════════════════════════════════════════════════════
+   QoS OMBOOST — Tableau de bord
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+  --omboost-orange: #FF6600;
+  --omboost-orange-light: #FF8C40;
+  --bg-dark-deep: #0d0f12;
+  --bg-card: #161b22;
+  --bg-card-hover: #1c2330;
+  --border-subtle: rgba(255,255,255,.08);
+  --purple: #a78bfa;
+}
+
+/* ── Body & layout ── */
+body {
+  background-color: var(--bg-dark-deep);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+/* ── Navbar ── */
+.bg-omboost {
+  background: linear-gradient(135deg, #1a0a00 0%, #2d1200 50%, #1a0a00 100%);
+  border-bottom: 2px solid var(--omboost-orange);
+}
+
+.text-orange { color: var(--omboost-orange) !important; }
+.text-purple { color: var(--purple) !important; }
+.bg-purple   { background-color: var(--purple) !important; }
+
+/* ── Cartes statistiques ── */
+.bg-card { background-color: var(--bg-card) !important; }
+
+.stat-card {
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: .75rem !important;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.4) !important;
+}
+
+.stat-icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: .6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+/* ── Tableaux ── */
+.table-header th {
+  background-color: #0d1117 !important;
+  color: #8b949e;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding: .6rem .75rem;
+}
+
+.table-dark {
+  --bs-table-bg: transparent;
+  --bs-table-hover-bg: var(--bg-card-hover);
+  border-color: var(--border-subtle) !important;
+}
+
+.table-dark td, .table-dark th {
+  border-color: var(--border-subtle) !important;
+}
+
+/* ── DataTables overrides ── */
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  background-color: #0d1117;
+  border: 1px solid var(--border-subtle);
+  color: #e6edf3;
+  border-radius: .375rem;
+  padding: .25rem .5rem;
+}
+
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_filter label,
+.dataTables_wrapper .dataTables_length label {
+  color: #8b949e;
+  font-size: .8rem;
+}
+
+.dataTables_wrapper .paginate_button {
+  color: #8b949e !important;
+  border-radius: .375rem !important;
+}
+
+.dataTables_wrapper .paginate_button.current,
+.dataTables_wrapper .paginate_button.current:hover {
+  background: var(--omboost-orange) !important;
+  border-color: var(--omboost-orange) !important;
+  color: white !important;
+}
+
+.dataTables_wrapper .paginate_button:hover {
+  background: rgba(255,102,0,.15) !important;
+  border-color: var(--omboost-orange) !important;
+  color: var(--omboost-orange) !important;
+}
+
+/* ── Badges personnalisés ── */
+.badge { font-size: .72rem; }
+
+/* ── Toast ── */
+#toast-alert.bg-success { background-color: #1a7a4a !important; }
+#toast-alert.bg-warning  { background-color: #7a4d00 !important; }
+#toast-alert.bg-danger   { background-color: #7a1a1a !important; }
+
+/* ── Animation spinner ── */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.spin { display: inline-block; animation: spin .8s linear infinite; }
+
+/* ── Pulse indicator pour le live ── */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .3; }
+}
+.live-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  display: inline-block;
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0d0f12; }
+::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--omboost-orange); }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .stat-card .card-body h2 { font-size: 1.5rem; }
+  main { padding-left: 1rem !important; padding-right: 1rem !important; }
+}
